@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071426">
+<title>AKBAR SCANNER — Rekap Penumpang</title>
+<style>
+:root{color-scheme:dark;--bg:#071426;--panel:#122842;--panel2:#0b1c30;--line:#294665;--text:#f4f7fb;--muted:#9fb0c5;--green:#19aa80;--red:#d85b68}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 10% 0%,#173653 0,transparent 34%),var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);padding:22px 16px 44px}
+main{max-width:760px;margin:auto}
+header{display:flex;align-items:center;gap:13px;margin:8px 0 24px}
+.logo{width:58px;height:58px;border-radius:17px;background:#203d5c;display:grid;place-items:center;font-size:31px}
+h1{font-size:23px;line-height:1.15;margin:0 0 5px;letter-spacing:.3px}
+.sub{font-size:12px;color:var(--muted);letter-spacing:1.2px}
+.panel{background:linear-gradient(145deg,#142b46,#10243b);border:1px solid var(--line);border-radius:23px;padding:19px;margin:16px 0;box-shadow:0 12px 28px #0002}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{background:#0a1b2e;border-radius:17px;padding:17px}
+.stat small{display:block;color:var(--muted);font-size:14px;margin-bottom:7px}
+.stat strong{font-size:35px;line-height:1;font-weight:800}
+h2{font-size:19px;margin:0 0 15px}
+.addrow{display:flex;gap:9px}
+input{min-width:0;flex:1;border:1px solid #355574;border-radius:13px;background:#081a2d;color:white;padding:15px 14px;font-size:16px;outline:none}
+input:focus{border-color:#2bc99b;box-shadow:0 0 0 3px #2bc99b22}
+button{border:0;border-radius:13px;font-weight:750;font-size:15px;cursor:pointer;touch-action:manipulation}
+.add{background:var(--green);color:white;padding:0 18px;white-space:nowrap}
+.hint{color:var(--muted);font-size:12px;margin:10px 2px 0;line-height:1.5}
+.destination{display:flex;align-items:center;gap:12px;background:#0b1d31;border:1px solid #203c59;border-radius:16px;padding:13px;margin:10px 0}
+.city{flex:1;min-width:0}
+.cityname{font-size:17px;font-weight:750;overflow-wrap:anywhere}
+.citycount{font-size:12px;color:var(--muted);margin-top:4px}
+.counter{display:flex;align-items:center;gap:10px}
+.count{min-width:28px;text-align:center;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.step{width:42px;height:42px;font-size:23px;color:white;background:#234361}
+.step.plus{background:var(--green)}
+.step:disabled{opacity:.35}
+.tools{display:flex;gap:8px;margin-left:2px}
+.mini{background:transparent;color:var(--muted);font-size:12px;padding:7px 4px}
+.empty{text-align:center;color:var(--muted);padding:28px 8px;font-size:14px;line-height:1.6}
+.footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.reset{background:#482532;color:#ffdce0;padding:12px 14px}
+.export{background:#203e5c;color:white;padding:12px 14px}
+.note{font-size:11px;color:var(--muted);text-align:center;margin-top:18px}
+@media(max-width:430px){body{padding:16px 12px 35px}.panel{padding:15px}.destination{gap:8px;padding:11px}.counter{gap:6px}.step{width:38px;height:40px}.count{min-width:23px;font-size:20px}.cityname{font-size:15px}.add{padding:0 13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="logo">🚌</div>
+ <div><h1>AKBAR SCANNER</h1><div class="sub">REKAP PENUMPANG • MANUAL</div></div>
+</header>
+<section class="panel summary" aria-label="Ringkasan">
+ <div class="stat"><small>Total penumpang</small><strong id="total">0</strong></div>
+ <div class="stat"><small>Total tujuan</small><strong id="destTotal">0</strong></div>
+</section>
+<section class="panel">
+ <h2>Tambah kota tujuan</h2>
+ <form class="addrow" id="addForm">
+  <input id="cityInput" type="text" maxlength="45" placeholder="Ketik nama kota..." autocomplete="off" aria-label="Nama kota tujuan">
+  <button class="add" type="submit">+ Tambah</button>
+ </form>
+ <div class="hint">Ketik nama kota, lalu tekan Tambah. Kota yang sudah dibuat akan tetap tersimpan di perangkat ini.</div>
+</section>
+<section class="panel">
+ <h2>Daftar tujuan</h2>
+ <div id="list"></div>
+ <div class="footer">
+  <button class="export" id="exportBtn" type="button">Unduh rekap CSV</button>
+  <button class="reset" id="resetBtn" type="button">Reset semua</button>
+ </div>
+</section>
+<div class="note">AKBAR SCANNER • Data tersimpan otomatis di browser perangkat ini.</div>
+</main>
+<script>
+(() => {
+ const KEY='akbar-manual-recap-v1';
+ const starter=[];
+ let destinations=[];
+ try { const saved=JSON.parse(localStorage.getItem(KEY)); if(Array.isArray(saved)) destinations=saved.filter(x=>x&&typeof x.name==='string'&&Number.isFinite(x.count)).map(x=>({id:String(x.id||makeId()),name:x.name,count:Math.max(0,Math.floor(x.count))})); } catch(e){}
+ const $=id=>document.getElementById(id);
+ function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+ function save(){localStorage.setItem(KEY,JSON.stringify(destinations));render()}
+ function total(){return destinations.reduce((n,x)=>n+x.count,0)}
+ function render(){
+  $('total').textContent=total().toLocaleString('id-ID');
+  $('destTotal').textContent=destinations.length.toLocaleString('id-ID');
+  const list=$('list'); list.innerHTML='';
+  if(!destinations.length){list.innerHTML='<div class="empty">Belum ada kota tujuan.<br>Tambahkan kota di kolom atas untuk mulai menghitung penumpang.</div>';return}
+  destinations.forEach(item=>{
+   const row=document.createElement('div');row.className='destination';
+   const info=document.createElement('div');info.className='city';
+   const name=document.createElement('div');name.className='cityname';name.textContent=item.name;
+   const sub=document.createElement('div');sub.className='citycount';sub.textContent='Jumlah penumpang';
+   info.append(name,sub);
+   const counter=document.createElement('div');counter.className='counter';
+   const minus=document.createElement('button');minus.className='step';minus.type='button';minus.textContent='−';minus.setAttribute('aria-label','Kurangi '+item.name);minus.disabled=item.count===0;
+   minus.addEventListener('click',()=>{item.count=Math.max(0,item.count-1);save()});
+   const count=document.createElement('div');count.className='count';count.textContent=item.count;
+   const plus=document.createElement('button');plus.className='step plus';plus.type='button';plus.textContent='+';plus.setAttribute('aria-label','Tambah '+item.name);plus.addEventListener('click',()=>{item.count++;save()});
+   counter.append(minus,count,plus);
+   const tools=document.createElement('div');tools.className='tools';
+   const edit=document.createElement('button');edit.className='mini';edit.type='button';edit.textContent='Edit';edit.addEventListener('click',()=>{const next=prompt('Ubah nama kota:',item.name);if(next===null)return;const val=next.trim();if(!val)return;if(destinations.some(x=>x.id!==item.id&&x.name.toLowerCase()===val.toLowerCase())){alert('Kota tersebut sudah ada.');return}item.name=val;save()});
+   const del=document.createElement('button');del.className='mini';del.type='button';del.textContent='Hapus';del.addEventListener('click',()=>{if(confirm('Hapus tujuan '+item.name+' beserta hitungannya?')){destinations=destinations.filter(x=>x.id!==item.id);save()}});
+   tools.append(edit,del);row.append(info,counter,tools);list.append(row);
+  });
+ }
+ $('addForm').addEventListener('submit',e=>{e.preventDefault();const input=$('cityInput');const name=input.value.trim();if(!name){input.focus();return}if(destinations.some(x=>x.name.toLowerCase()===name.toLowerCase())){alert('Kota tersebut sudah ada di daftar.');input.select();return}destinations.push({id:makeId(),name,count:0});input.value='';save();input.focus()});
+ $('resetBtn').addEventListener('click',()=>{if(confirm('Reset semua kota dan jumlah penumpang? Data yang dihapus tidak bisa dikembalikan.')){destinations=[];save()}});
+ $('exportBtn').addEventListener('click',()=>{if(!destinations.length){alert('Belum ada data untuk diunduh.');return}const rows=[['Kota tujuan','Jumlah penumpang'],...destinations.map(x=>[x.name,x.count]),['TOTAL',total()]];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='rekap-penumpang-akbar.csv';a.click();URL.revokeObjectURL(url)});
+ render();
+})();
+</script>
+</body>
+</html>
