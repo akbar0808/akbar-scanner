@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1726">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AKBAR SCANNER">
+  <meta name="description" content="Pemindai dan rekap tiket bus AKBAR SCANNER">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>AKBAR SCANNER</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1726;--panel:#14263d;--muted:#a9b8ca;--green:#20a178;--line:#29415e}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:#f5f8fc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    main{max-width:680px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+    .logo{width:46px;height:46px;border-radius:14px;background:#203b59;display:grid;place-items:center;font-size:24px}
+    h1{font-size:20px;margin:0;letter-spacing:.4px} .sub{color:var(--muted);font-size:12px;margin-top:3px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;margin:12px 0}
+    .camera-wrap{position:relative;background:#050a11;border-radius:14px;overflow:hidden;min-height:220px}
+    video{width:100%;height:250px;object-fit:cover;display:block}
+    .scanline{position:absolute;left:12%;right:12%;top:50%;height:2px;background:#29d69c;box-shadow:0 0 12px #29d69c}
+    .status{font-size:13px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+    button,select,input{font:inherit;border-radius:12px;border:1px solid var(--line);padding:12px;background:#0d1c2e;color:#fff;width:100%}
+    button{background:var(--green);border:0;font-weight:700;cursor:pointer}
+    button.secondary{background:#203b59} button.danger{background:#7f2936}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+    .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .stat{background:#0d1c2e;border-radius:14px;padding:13px}
+    .stat small{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:28px;margin-top:4px}
+    h2{font-size:16px;margin:0 0 12px}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+    .row:last-child{border-bottom:0}.count{font-weight:800;color:#72e0b6;white-space:nowrap}
+    label{display:block;font-size:12px;color:var(--muted);margin:10px 0 6px}
+    .manual-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .full{grid-column:1/-1}
+    .hint{font-size:12px;color:var(--muted);line-height:1.5}
+    .empty{color:var(--muted);font-size:13px}
+    .ticket{font-size:12px;color:var(--muted);padding:8px 0;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}
+    .pill{font-size:11px;color:#9de9ca;background:#123c35;padding:5px 8px;border-radius:99px}
+    footer{text-align:center;color:#74869a;font-size:11px;padding:12px}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo">🚌</div>
+    <div><h1>AKBAR SCANNER</h1><div class="sub">BUS TICKET RECAP • PWA</div></div>
+    <span class="pill" style="margin-left:auto">v1.0</span>
+  </header>
+
+  <section class="card">
+    <h2>Scan tiket</h2>
+    <div class="camera-wrap"><video id="video" playsinline muted></video><div class="scanline"></div></div>
+    <div class="actions">
+      <button id="startBtn">Mulai kamera</button>
+      <button id="stopBtn" class="secondary" disabled>Matikan kamera</button>
+    </div>
+    <p id="scanStatus" class="status">Tekan “Mulai kamera”, izinkan akses kamera, lalu arahkan QR ke dalam kotak.</p>
+    <p class="hint">Catatan: kamera di Safari membutuhkan alamat HTTPS. Jika QR hanya berisi kode tiket tanpa tujuan, pilih tujuan secara manual di bagian bawah.</p>
+  </section>
+
+  <section class="card">
+    <div class="stats">
+      <div class="stat"><small>Total tiket</small><strong id="total">0</strong></div>
+      <div class="stat"><small>Total tujuan</small><strong id="destCount">0</strong></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Rekap tujuan</h2>
+    <div id="destinationList" class="empty">Belum ada tiket yang direkap.</div>
+  </section>
+
+  <section class="card">
+    <h2>Tambah tiket manual</h2>
+    <label for="ticketId">Nomor tiket / isi QR</label>
+    <input id="ticketId" autocomplete="off" placeholder="Contoh: T2812263850816">
+    <label for="destination">Kota tujuan</label>
+    <div class="manual-grid">
+      <select id="destination" class="full">
+        <option value="">Pilih kota tujuan</option>
+        <option>Tasikmalaya</option><option>Balaraja</option><option>Jakarta</option>
+        <option>Ciamis</option><option>Banjar</option><option>Bandung</option>
+        <option>Garut</option><option>Sukabumi</option><option>Bogor</option>
+        <option>Serang</option><option>Lainnya</option>
+      </select>
+      <input id="customDestination" class="full" placeholder="Tulis kota jika pilih Lainnya" style="display:none">
+      <button id="addBtn" class="full">Tambahkan tiket</button>
+    </div>
+    <p class="hint">Nomor tiket dipakai untuk mencegah tiket yang sama dihitung dua kali. Jika nomor tidak terbaca, masukkan kode unik yang berbeda.</p>
+  </section>
+
+  <section class="card">
+    <h2>Riwayat scan</h2>
+    <div id="history" class="empty">Belum ada riwayat.</div>
+    <div class="actions">
+      <button id="csvBtn" class="secondary">Export CSV</button>
+      <button id="resetBtn" class="danger">Reset rekap</button>
+    </div>
+  </section>
+  <footer>Data tersimpan di perangkat ini. Periksa rekap sebelum digunakan untuk keberangkatan.</footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
